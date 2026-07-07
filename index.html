@@ -1,0 +1,256 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Carlos Pinyin Quiz</title>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      font-family: Arial, Helvetica, sans-serif;
+      color: #1f2937;
+      background: linear-gradient(135deg, #dbeafe, #fef3c7, #dcfce7);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+    }
+    .app {
+      width: min(960px, 100%);
+      background: rgba(255,255,255,.92);
+      border-radius: 28px;
+      padding: 28px;
+      box-shadow: 0 20px 60px rgba(0,0,0,.16);
+      border: 1px solid rgba(255,255,255,.8);
+    }
+    .center { text-align: center; }
+    h1 { font-size: clamp(34px, 6vw, 68px); margin: 18px 0 8px; }
+    h2 { font-size: clamp(28px, 5vw, 48px); margin: 10px 0; }
+    p { font-size: 19px; line-height: 1.5; }
+    button {
+      border: 0;
+      border-radius: 18px;
+      padding: 16px 22px;
+      font-size: 18px;
+      font-weight: 700;
+      cursor: pointer;
+      background: #2563eb;
+      color: white;
+      box-shadow: 0 8px 18px rgba(37,99,235,.28);
+      transition: transform .12s, filter .12s, background .12s;
+    }
+    button:hover { transform: translateY(-2px); filter: brightness(1.05); }
+    button.secondary { background: #374151; box-shadow: 0 8px 18px rgba(55,65,81,.22); }
+    button.ghost { background: #f3f4f6; color: #111827; box-shadow: none; border: 1px solid #d1d5db; }
+    .topbar { display: flex; justify-content: space-between; gap: 12px; align-items: center; margin-bottom: 18px; flex-wrap: wrap; }
+    .pill { background:#eff6ff; color:#1e40af; border-radius: 999px; padding: 10px 14px; font-weight: 700; }
+    .card {
+      background: #ffffff;
+      border-radius: 24px;
+      padding: 32px 22px;
+      margin: 18px 0;
+      border: 2px solid #e5e7eb;
+      text-align: center;
+    }
+    .pinyin { font-size: clamp(42px, 8vw, 82px); font-weight: 900; letter-spacing: .5px; color:#111827; }
+    .hint { font-size: 18px; color: #6b7280; margin-top: 8px; }
+    .options { display: grid; grid-template-columns: repeat(2, 1fr); gap: 14px; margin-top: 18px; }
+    .option {
+      min-height: 92px;
+      background: #f9fafb;
+      color: #111827;
+      border: 3px solid #e5e7eb;
+      border-radius: 20px;
+      font-size: clamp(28px, 5vw, 46px);
+      box-shadow: none;
+    }
+    .option.correct { border-color: #22c55e; background: #dcfce7; color:#14532d; }
+    .option.wrong { border-color: #ef4444; background: #fee2e2; color:#7f1d1d; }
+    .option:disabled { cursor: default; opacity: 1; }
+    .nextrow { display:flex; justify-content:center; gap:12px; margin-top:18px; flex-wrap:wrap; }
+    .resultBox { background:#f9fafb; border-radius:24px; padding:24px; margin-top:16px; }
+    .score { font-size: clamp(48px, 10vw, 96px); font-weight: 900; color:#2563eb; margin: 10px 0; }
+    .mistakes { text-align:left; max-height: 320px; overflow:auto; margin-top:18px; border-top:1px solid #e5e7eb; padding-top:14px; }
+    .mistake { padding:10px 0; border-bottom:1px solid #e5e7eb; font-size:18px; }
+    .hidden { display:none; }
+    @media (max-width: 640px) { .options { grid-template-columns: 1fr; } .app { padding:18px; } }
+  </style>
+</head>
+<body>
+  <main class="app">
+    <section id="start" class="center">
+      <h1>Welcome Carlos</h1>
+      <p>Read the pinyin and choose the correct Chinese word.</p>
+      <p>No repeated questions. Final score: 100 points.</p>
+      <button onclick="startGame(allWords)">Start Quiz</button>
+    </section>
+
+    <section id="quiz" class="hidden">
+      <div class="topbar">
+        <div class="pill" id="progress">Question 1 / 1</div>
+        <div class="pill" id="liveScore">Score: 0</div>
+      </div>
+      <div class="card">
+        <div class="pinyin" id="pinyinText"></div>
+        <div class="hint">Choose the matching Hanzi</div>
+      </div>
+      <div class="options" id="options"></div>
+      <div class="nextrow">
+        <button id="nextBtn" class="hidden" onclick="nextQuestion()">Next</button>
+      </div>
+    </section>
+
+    <section id="result" class="hidden center">
+      <h2>Finished!</h2>
+      <div class="resultBox">
+        <div>Your score is</div>
+        <div class="score" id="finalScore">0 / 100</div>
+        <p id="resultMessage"></p>
+      </div>
+      <div class="nextrow">
+        <button onclick="startGame(allWords)">Restart All</button>
+        <button id="reviewWrongBtn" class="secondary" onclick="startMistakesOnly()">Practice Mistakes</button>
+      </div>
+      <div class="mistakes" id="mistakeList"></div>
+    </section>
+  </main>
+
+<script>
+const allWords = [
+  {p:'ài', h:'愛', e:'love'}, {p:'biàn', h:'變', e:'become'}, {p:'biànchéng', h:'變成', e:'turn into'},
+  {p:'biànsèlóng', h:'變色龍', e:'chameleon'}, {p:'bùrán', h:'不然', e:'or else'}, {p:'bù xǐhuān', h:'不喜歡', e:'dislike'},
+  {p:'bùdàn', h:'不但', e:'not only'}, {p:'bú duì', h:'不對', e:'wrong'}, {p:'chànggē', h:'唱歌', e:'sing'},
+  {p:'chīfàn', h:'吃飯', e:'eat'}, {p:'chīmiàn', h:'吃麵', e:'eat noodles'}, {p:'chóng', h:'蟲', e:'bug'},
+  {p:'dànshì', h:'但是', e:'but'}, {p:'de', h:'的', e:'particle'}, {p:'duì', h:'對', e:'correct'},
+  {p:'gōngzuò', h:'工作', e:'work'}, {p:'gǒu', h:'狗', e:'dog'}, {p:'hái', h:'還', e:'also/still'},
+  {p:'hái yào', h:'還要', e:'also want'}, {p:'hái hǎo', h:'還好', e:'so-so'}, {p:'hǎo', h:'好', e:'good'},
+  {p:'hǎojiǔ bú jiàn', h:'好久不見', e:'long time no see'}, {p:'hē jiǔ', h:'喝酒', e:'drink alcohol'}, {p:'hé', h:'和', e:'and'},
+  {p:'hémǎ', h:'河馬', e:'hippopotamus'}, {p:'hěn', h:'很', e:'very'}, {p:'hèn', h:'恨', e:'hate'},
+  {p:'jiā', h:'家', e:'home'}, {p:'jīntiān', h:'今天', e:'today'}, {p:'jùzi', h:'句子', e:'sentence'},
+  {p:'kàn', h:'看', e:'look'}, {p:'kànshū', h:'看書', e:'read books'}, {p:'kěshì', h:'可是', e:'but'},
+  {p:'lǎnchóng', h:'懶蟲', e:'lazybones'}, {p:'lǎnduò', h:'懶惰', e:'lazy'}, {p:'liáotiān', h:'聊天', e:'chat'},
+  {p:'měitiān', h:'每天', e:'every day'}, {p:'nà', h:'那', e:'then/that'}, {p:'nàyàng', h:'那樣', e:'like that'},
+  {p:'niàoniào', h:'尿尿', e:'pee'}, {p:'pà', h:'怕', e:'be afraid'}, {p:'pài', h:'派', e:'pie'},
+  {p:'pàng', h:'胖', e:'fat'}, {p:'piàoliang', h:'漂亮', e:'beautiful'}, {p:'píngcháng', h:'平常', e:'usually'},
+  {p:'qù', h:'去', e:'go'}, {p:'rén', h:'人', e:'person'}, {p:'rè', h:'熱', e:'hot'},
+  {p:'shāwēimǎ', h:'沙威瑪', e:'shawarma'}, {p:'shàng', h:'上', e:'on/at'}, {p:'shénme', h:'什麼', e:'what'},
+  {p:'shì', h:'是', e:'be'}, {p:'shíwù', h:'食物', e:'food'}, {p:'shuìjiào', h:'睡覺', e:'sleep'},
+  {p:'tǎoyàn', h:'討厭', e:'dislike'}, {p:'tīng yīnyuè', h:'聽音樂', e:'listen to music'}, {p:'tōulǎn', h:'偷懶', e:'slack off'},
+  {p:'tiàowǔ', h:'跳舞', e:'dance'}, {p:'tuóniǎo', h:'鴕鳥', e:'ostrich'}, {p:'Tǔ’ěrqí', h:'土耳其', e:'Turkey'},
+  {p:'wā', h:'哇', e:'wow'}, {p:'wǒ', h:'我', e:'I'}, {p:'xǐzǎo', h:'洗澡', e:'take a shower'},
+  {p:'xǐhuān', h:'喜歡', e:'like'}, {p:'xīyì', h:'蜥蜴', e:'lizard'}, {p:'xiànbǐng', h:'餡餅', e:'pie'},
+  {p:'yàngzi', h:'樣子', e:'appearance'}, {p:'yāzuǐshòu', h:'鴨嘴獸', e:'platypus'}, {p:'yào', h:'要', e:'want'},
+  {p:'yě', h:'也', e:'also'}, {p:'yìbiān', h:'一邊', e:'while'}, {p:'yìqǐ', h:'一起', e:'together'},
+  {p:'yīnyuè', h:'音樂', e:'music'}, {p:'yóuyǒng', h:'游泳', e:'swim'}, {p:'yùndòng', h:'運動', e:'exercise'},
+  {p:'zài', h:'在', e:'at/in'}, {p:'zàojù', h:'造句', e:'make a sentence'}, {p:'zěnme', h:'怎麼', e:'how'},
+  {p:'zěnmeyàng', h:'怎麼樣', e:'what is it like'}, {p:'zhè', h:'這', e:'this'}, {p:'zhèyàng', h:'這樣', e:'like this'},
+  {p:'zìyóu bójī', h:'自由搏擊', e:'kickboxing'}, {p:'zuò', h:'做', e:'do'}, {p:'zuòfàn', h:'做飯', e:'cook'},
+  {p:'Xiǎoměi', h:'小美', e:'Xiaomei'}, {p:'Xiǎomíng', h:'小明', e:'Xiaoming'}, {p:'Dàzhōng', h:'大中', e:'Dazhong'},
+  {p:'Xiǎolóng', h:'小龍', e:'Xiaolong'}, {p:'Dàměi', h:'大美', e:'Damei'}, {p:'Xiǎohuáng', h:'小黃', e:'Xiaohuang'}
+];
+
+let questions = [];
+let index = 0;
+let correctCount = 0;
+let answered = false;
+let mistakes = [];
+let lastMistakes = [];
+
+function shuffle(arr) {
+  const a = [...arr];
+  for (let i = a.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [a[i], a[j]] = [a[j], a[i]];
+  }
+  return a;
+}
+
+function startGame(sourceWords) {
+  questions = shuffle(sourceWords);
+  index = 0;
+  correctCount = 0;
+  mistakes = [];
+  document.getElementById('start').classList.add('hidden');
+  document.getElementById('result').classList.add('hidden');
+  document.getElementById('quiz').classList.remove('hidden');
+  showQuestion();
+}
+
+function showQuestion() {
+  answered = false;
+  const q = questions[index];
+  document.getElementById('progress').textContent = `Question ${index + 1} / ${questions.length}`;
+  updateLiveScore();
+  document.getElementById('pinyinText').textContent = q.p;
+  document.getElementById('nextBtn').classList.add('hidden');
+
+  const wrongPool = allWords.filter(w => w.h !== q.h);
+  const options = shuffle([q, ...shuffle(wrongPool).slice(0, 3)]);
+  const optionsDiv = document.getElementById('options');
+  optionsDiv.innerHTML = '';
+  options.forEach(opt => {
+    const btn = document.createElement('button');
+    btn.className = 'option';
+    btn.textContent = opt.h;
+    btn.onclick = () => chooseAnswer(btn, opt, q);
+    optionsDiv.appendChild(btn);
+  });
+}
+
+function chooseAnswer(button, chosen, correct) {
+  if (answered) return;
+  answered = true;
+  const optionButtons = [...document.querySelectorAll('.option')];
+  optionButtons.forEach(b => b.disabled = true);
+
+  if (chosen.h === correct.h) {
+    button.classList.add('correct');
+    correctCount++;
+  } else {
+    button.classList.add('wrong');
+    mistakes.push(correct);
+    optionButtons.forEach(b => {
+      if (b.textContent.includes(correct.h)) b.classList.add('correct');
+    });
+  }
+  updateLiveScore();
+  document.getElementById('nextBtn').classList.remove('hidden');
+}
+
+function updateLiveScore() {
+  const score = questions.length ? Math.round((correctCount / questions.length) * 100) : 0;
+  document.getElementById('liveScore').textContent = `Score: ${score}`;
+}
+
+function nextQuestion() {
+  index++;
+  if (index >= questions.length) finishGame();
+  else showQuestion();
+}
+
+function finishGame() {
+  lastMistakes = [...mistakes];
+  const score = Math.round((correctCount / questions.length) * 100);
+  document.getElementById('quiz').classList.add('hidden');
+  document.getElementById('result').classList.remove('hidden');
+  document.getElementById('finalScore').textContent = `${score} / 100`;
+  document.getElementById('resultMessage').textContent = mistakes.length === 0 ? 'Perfect! Great job, Carlos!' : `You missed ${mistakes.length} question(s). You can practice only the mistakes.`;
+  document.getElementById('reviewWrongBtn').style.display = mistakes.length ? 'inline-block' : 'none';
+  const list = document.getElementById('mistakeList');
+  list.innerHTML = mistakes.length ? '<h3>Mistakes</h3>' : '';
+  mistakes.forEach(m => {
+    const div = document.createElement('div');
+    div.className = 'mistake';
+    div.innerHTML = `<b>${m.p}</b> → ${m.h} <span style="color:#6b7280">(${m.e})</span>`;
+    list.appendChild(div);
+  });
+}
+
+function startMistakesOnly() {
+  if (lastMistakes.length) startGame(lastMistakes);
+}
+</script>
+</body>
+</html>
